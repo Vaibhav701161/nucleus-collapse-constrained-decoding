@@ -58,7 +58,7 @@ def encode_bitmask(bitmask: torch.Tensor) -> str:
 
 def _sample_token(
     logits: torch.Tensor,
-    allowed: torch.Tensor,
+    allowed: torch.Tensor | None,
     temperature: float,
     top_p: float,
     generator: torch.Generator,
@@ -77,9 +77,14 @@ def _topk_coverage(
     temperatures: list[float],
 ) -> dict:
     coverage = {}
+    all_allowed = bool(allowed.all())
     for temperature in temperatures:
         free = temperature_distribution(logits, temperature)
-        constrained = temperature_distribution(logits, temperature, allowed)
+        constrained = (
+            free
+            if all_allowed
+            else temperature_distribution(logits, temperature, allowed)
+        )
         free_coverage = float(free[top_ids].sum())
         constrained_coverage = float(constrained[top_ids].sum())
         coverage[str(temperature)] = {
@@ -335,6 +340,83 @@ def generate_output(
         )
 
     return tokenizer.decode(generated_ids, skip_special_tokens=True), generated_ids
+
+
+@torch.inference_mode()
+def generate_output_batch(
+    model,
+    tokenizer,
+    prompt: str,
+    schema: dict,
+    *,
+    temperature: float,
+    top_p: float,
+    max_new_tokens: int,
+    seeds: list[int],
+    masker=None,
+) -> list[tuple[str, list[int]]]:
+    device = next(model.parameters()).device
+    text = _prompt_text(tokenizer, prompt, schema)
+    encoded = tokenizer(text, return_tensors="pt")
+    batch_size = len(seeds)
+    model_input = encoded["input_ids"].repeat(batch_size, 1).to(device)
+    attention_mask = encoded["attention_mask"].repeat(batch_size, 1).to(device)
+    generators = [torch.Generator(device=device).manual_seed(seed) for seed in seeds]
+    matchers = [masker.fork() for _ in seeds] if masker else [None] * batch_size
+    generated_ids = [[] for _ in seeds]
+    finished = [False] * batch_size
+    past = None
+
+    for _ in range(max_new_tokens):
+        output = model(
+            input_ids=model_input,
+            attention_mask=attention_mask,
+            past_key_values=past,
+            use_cache=True,
+        )
+        past = output.past_key_values
+        logits = output.logits[:, -1].detach().to(dtype=torch.float32)
+        next_ids = []
+
+        for index in range(batch_size):
+            if finished[index]:
+                next_ids.append(tokenizer.eos_token_id)
+                continue
+            allowed = (
+                matchers[index].allowed_mask().to(device) if matchers[index] else None
+            )
+            token_id = _sample_token(
+                logits[index],
+                allowed,
+                temperature,
+                top_p,
+                generators[index],
+            )
+            generated_ids[index].append(token_id)
+            next_ids.append(token_id)
+            if matchers[index]:
+                matchers[index].accept(token_id)
+            if token_id == tokenizer.eos_token_id:
+                finished[index] = True
+
+        if all(finished):
+            break
+        model_input = torch.tensor([next_ids], device=device).T
+        attention_mask = torch.cat(
+            [
+                attention_mask,
+                torch.ones(
+                    (batch_size, 1),
+                    dtype=attention_mask.dtype,
+                    device=device,
+                ),
+            ],
+            dim=1,
+        )
+
+    return [
+        (tokenizer.decode(ids, skip_special_tokens=True), ids) for ids in generated_ids
+    ]
 
 
 def synthetic_records(config: dict) -> list[dict]:

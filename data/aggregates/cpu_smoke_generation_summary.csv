@@ -1,0 +1,3 @@
+source,model,condition,schema,generations,finished,json_valid,mean_output_tokens
+model-smoke,Qwen/Qwen2.5-0.5B-Instruct,constrained,01-tight-enum,1,1,1,10.0
+model-smoke,Qwen/Qwen2.5-0.5B-Instruct,free,01-tight-enum,1,1,1,10.0

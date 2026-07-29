@@ -29,13 +29,13 @@ class XGrammarMasker:
             vocab_size=vocab_size,
         )
         compiler = xgr.GrammarCompiler(self.tokenizer_info)
-        compiled = compiler.compile_json_schema(
+        self.compiled = compiler.compile_json_schema(
             schema,
             any_whitespace=any_whitespace,
             separators=(",", ":") if not any_whitespace else None,
             strict_mode=True,
         )
-        self.matcher = xgr.GrammarMatcher(compiled)
+        self.matcher = xgr.GrammarMatcher(self.compiled)
         self.bitmask = xgr.allocate_token_bitmask(1, vocab_size)
 
     def allowed_mask(self) -> torch.Tensor:
@@ -55,6 +55,16 @@ class XGrammarMasker:
     def is_finished(self) -> bool:
         return self.matcher.is_terminated()
 
+    def fork(self):
+        other = object.__new__(XGrammarMasker)
+        other.xgr = self.xgr
+        other.vocab_size = self.vocab_size
+        other.tokenizer_info = self.tokenizer_info
+        other.compiled = self.compiled
+        other.matcher = self.xgr.GrammarMatcher(self.compiled)
+        other.bitmask = self.xgr.allocate_token_bitmask(1, self.vocab_size)
+        return other
+
 
 class OutlinesMasker:
     def __init__(self, tokenizer, vocab_size: int, schema: dict):
@@ -64,7 +74,7 @@ class OutlinesMasker:
         grouped = defaultdict(list)
         for token, token_id in tokenizer.get_vocab().items():
             text = tokenizer.convert_tokens_to_string([token])
-            # TODO: check this leading-space rule against the Llama tokenizer.
+            # TODO: replace this heuristic with tokenizer decoder metadata.
             if token.startswith("\u2581") or token == "<0x20>":
                 text = " " + text
             grouped[text].append(token_id)
@@ -189,7 +199,11 @@ def verify_tiny_integer_mask(tokenizer, vocab_size: int) -> list[dict]:
         any_whitespace=False,
     )
     hand = TinyIntegerRecognizer(xgrammar.tokenizer_info, len(tokenizer))
-    token_ids = tokenizer.encode('{"a":12}', add_special_tokens=False)
+    token_ids = _grammar_token_ids(
+        tokenizer,
+        xgrammar.tokenizer_info,
+        '{"a":12}',
+    )
     checks = []
 
     for step in range(len(token_ids) + 1):
@@ -221,7 +235,11 @@ def compare_tiny_schema_backends(tokenizer, vocab_size: int) -> list[dict]:
     }
     xgrammar = XGrammarMasker(tokenizer, vocab_size, schema)
     outlines = OutlinesMasker(tokenizer, vocab_size, schema)
-    token_ids = tokenizer.encode('{"a":12}', add_special_tokens=False)
+    token_ids = _grammar_token_ids(
+        tokenizer,
+        xgrammar.tokenizer_info,
+        '{"a":12}',
+    )
     checks = []
 
     for step in range(len(token_ids) + 1):
@@ -242,3 +260,18 @@ def compare_tiny_schema_backends(tokenizer, vocab_size: int) -> list[dict]:
             outlines.accept(token_id)
 
     return checks
+
+
+def _grammar_token_ids(tokenizer, tokenizer_info, text: str) -> list[int]:
+    target = text.encode()
+    direct = tokenizer.encode(text, add_special_tokens=False)
+    if b"".join(tokenizer_info.decoded_vocab[i] for i in direct) == target:
+        return direct
+
+    for marker in ["x", "\n", "0"]:
+        ids = tokenizer.encode(marker + text, add_special_tokens=False)
+        for start in range(1, len(ids)):
+            decoded = b"".join(tokenizer_info.decoded_vocab[i] for i in ids[start:])
+            if decoded == target:
+                return ids[start:]
+    raise ValueError("could not find a tokenization with the requested grammar bytes")

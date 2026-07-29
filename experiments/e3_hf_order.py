@@ -18,6 +18,7 @@ def parse_args():
     parser.add_argument("--samples", type=int, default=8)
     parser.add_argument("--schema-index", type=int, default=4)
     parser.add_argument("--max-new-tokens", type=int, default=96)
+    parser.add_argument("--output", default="data/aggregates/e3_hf_order.csv")
     return parser.parse_args()
 
 
@@ -127,7 +128,7 @@ def main() -> None:
             row["output_differs"] = output_differs
             row["outcome_differs"] = outcome_differs
 
-    target = Path("data/aggregates/e3_hf_order.csv")
+    target = Path(args.output)
     target.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows).to_csv(target, index=False)
     print(f"wrote {target}")

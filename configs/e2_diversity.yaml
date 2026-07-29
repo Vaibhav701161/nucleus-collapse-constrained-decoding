@@ -1,6 +1,7 @@
 seed: 29
 output: data/runs/e2.jsonl
 samples: 64
+batch_size: 8
 max_new_tokens: 128
 temperatures: [0.3, 0.7, 1.0, 1.5]
 top_p: [0.9, 1.0]

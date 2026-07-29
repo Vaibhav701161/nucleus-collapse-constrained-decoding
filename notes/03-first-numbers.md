@@ -42,3 +42,16 @@ The top-4096 check also did what I needed. At `T=1.5`, it missed 1.02% of the
 free distribution on average and 3.42% at the worst step. For the constrained
 distribution, the worst missed mass was 0.00124%. I still use the full
 in-memory vector for entropy and nucleus size.
+
+The full runs were less tidy. At `T=1.5`, mean free tail mass was 0.48% for
+Qwen and 1.04% for TinyLlama, with worst steps at 8.04% and 8.62%. The
+constrained maxima were 7.92% and 8.56%. Top 4096 is useful for inspection,
+but the tail is not always negligible. None of the reported metrics are
+reconstructed from it; they are computed from the full vector before it is
+dropped.
+
+The CUDA setup was less tidy. The 30-second package timeout failed twice while
+extracting NVIDIA wheels. Retrying with `UV_HTTP_TIMEOUT=300` finished in 12
+minutes 56 seconds. A Qwen2.5-1.5B forward pass used 2.9 GiB of allocated GPU
+memory. The complete E1 target then took 3 minutes 11 seconds; I saw about 4.6
+GiB of GPU memory in use at its high point.

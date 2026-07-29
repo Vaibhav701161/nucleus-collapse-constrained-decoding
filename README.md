@@ -18,6 +18,9 @@ make smoke
 make smoke-model
 make test
 make e1
+make e2
+make e4
+make e5
 make figs
 ```
 
@@ -34,33 +37,34 @@ kept in `data/aggregates/`.
 
 ## Results
 
-The only model result so far is a one-seed pipeline check, not the full study.
-Qwen2.5-0.5B finished the tight enum schema in ten constrained tokens. One
-step was forced. At `T=0.7` and `top_p=0.9`, eight of the other nine steps had
-a one-token nucleus, or 88.9%. The matching unconstrained run produced the
-same JSON object. The rows behind this number are in
-`data/aggregates/cpu_smoke_e1_summary.csv`.
+At `T=0.7` and `top_p=0.9`, Qwen2.5-1.5B collapsed on 336 of 427 free-choice
+steps, or 78.7%, while TinyLlama-1.1B collapsed on 384 of 504, or 76.2%;
+schema rates ranged from 56.9% for TinyLlama's free string to 94.4% for Qwen's
+tight enum.
 
-This check uses one model, prompt, schema, and seed. I will treat it as a
-headline result only after both configured model and tokenizer pairs have run
-across all six schemas.
+At the same logits, Qwen's mask changed nucleus size on 0 of 427 steps, while
+TinyLlama's changed 38 of 504 and raised collapse from 71.2% to 76.2%; mean
+legal probability mass was 0.9984 and 0.9239, so the grammar effect looks
+model dependent and smaller than the raw rates suggest.
 
-With the weights already cached, `make smoke-model` took 28.5 seconds and
-peaked at about 3.2 GiB of resident memory in my CPU environment.
+In E2's 6,144 Qwen samples at `top_p=0.9`, mean constrained distinct-output
+rate rose from 14.3% at `T=0.3` to 60.7% at `T=1.5`, compared with 14.3% to
+65.9% free; free-string and mixed counts matched in every cell, so the
+constrained curve was not flat.
 
-I also reversed the Hugging Face processor order for four paired seeds. The
-normal mask-first order finished all four tight-enum generations. Applying
-top-p first failed all four because sampling reached an invalid probability
-row. This is an edge-case check rather than a quality comparison. Its rows
-are in `data/aggregates/e3_hf_order.csv`.
+When I reversed the Hugging Face processor order for twelve enum and
+free-string seeds, mask-first finished all twelve and top-p-first failed all
+twelve on an invalid probability row.
 
 ## Caveats
 
-Two models will still be a small sample. The unconstrained control cannot be
-matched step by step with the constrained output, so I compare distributions.
-The position tagger works from the decoded prefix and will be wrong around
-some escaped strings. These six schemas cover a few useful shapes, not JSON
-Schema as a whole.
+Two models and two prompts are still a small sample. E2 covers Qwen only, and
+some `T=1.5` samples hit the 128-token limit. TinyLlama's free control produced
+no valid JSON and often hit the token limit, so its same-logit counterfactual
+is the cleaner comparison. Separate constrained and free generations cannot
+be matched step by step. The position tagger works from the decoded prefix
+and will be wrong around some escaped strings. These six schemas cover a few
+useful shapes, not JSON Schema as a whole.
 
 Article: [not published yet](#)
 

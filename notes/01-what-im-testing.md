@@ -47,4 +47,5 @@ I expect enum positions to collapse often at `top_p=0.9`, even after forced
 steps are removed. I expect free strings to show a much lower rate. The mixed
 schema should sit between them.
 
-I do not have model results yet.
+I wrote this prediction before the model run. The result is in
+[`06-schema-breakdown.md`](06-schema-breakdown.md).

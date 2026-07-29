@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.instrument import (
     environment_header,
-    generate_output,
+    generate_output_batch,
     load_model,
     set_seeds,
     write_jsonl,
@@ -43,7 +43,8 @@ def flatten(value, prefix=""):
 def value_entropy(values: list[str]) -> float:
     counts = Counter(values)
     total = len(values)
-    return -sum((count / total) * math.log(count / total) for count in counts.values())
+    value = -sum((count / total) * math.log(count / total) for count in counts.values())
+    return max(0.0, value)
 
 
 def diversity_metrics(outputs: list[str]) -> dict:
@@ -102,9 +103,19 @@ def main() -> None:
                 for top_p in config["top_p"]:
                     for constrained in [True, False]:
                         outputs = []
-                        for sample in range(config["samples"]):
-                            seed = config["seed"] + sample
-                            output, token_ids = generate_output(
+                        finished_outputs = 0
+                        for start in range(0, config["samples"], config["batch_size"]):
+                            seeds = [
+                                config["seed"] + sample
+                                for sample in range(
+                                    start,
+                                    min(
+                                        start + config["batch_size"],
+                                        config["samples"],
+                                    ),
+                                )
+                            ]
+                            batch = generate_output_batch(
                                 model,
                                 tokenizer,
                                 prompt,
@@ -112,27 +123,35 @@ def main() -> None:
                                 temperature=temperature,
                                 top_p=top_p,
                                 max_new_tokens=config["max_new_tokens"],
-                                seed=seed,
+                                seeds=seeds,
                                 masker=masker if constrained else None,
                             )
-                            outputs.append(output)
-                            records.append(
-                                {
-                                    "record_type": "sample",
-                                    "schema": schema_name,
-                                    "prompt": prompt,
-                                    "temperature": temperature,
-                                    "top_p": top_p,
-                                    "condition": "constrained"
-                                    if constrained
-                                    else "free",
-                                    "seed": seed,
-                                    "output": output,
-                                    "token_ids": token_ids,
-                                }
-                            )
+                            for seed, (output, token_ids) in zip(seeds, batch):
+                                finished = bool(
+                                    token_ids
+                                    and token_ids[-1] == tokenizer.eos_token_id
+                                )
+                                finished_outputs += finished
+                                outputs.append(output)
+                                records.append(
+                                    {
+                                        "record_type": "sample",
+                                        "schema": schema_name,
+                                        "prompt": prompt,
+                                        "temperature": temperature,
+                                        "top_p": top_p,
+                                        "condition": "constrained"
+                                        if constrained
+                                        else "free",
+                                        "seed": seed,
+                                        "output": output,
+                                        "token_ids": token_ids,
+                                        "finished": finished,
+                                    }
+                                )
 
                         result = diversity_metrics(outputs)
+                        condition = "constrained" if constrained else "free"
                         aggregates.append(
                             {
                                 "model": model.config.name_or_path,
@@ -140,13 +159,19 @@ def main() -> None:
                                 "prompt": prompt,
                                 "temperature": temperature,
                                 "top_p": top_p,
-                                "condition": "constrained" if constrained else "free",
+                                "condition": condition,
+                                "finished_outputs": finished_outputs,
                                 **result,
                                 "field_entropy": json.dumps(
                                     result["field_entropy"],
                                     sort_keys=True,
                                 ),
                             }
+                        )
+                        print(
+                            f"{schema_name} T={temperature:g} p={top_p:g} "
+                            f"{condition}: {result['distinct_outputs']}/"
+                            f"{config['samples']} distinct"
                         )
 
     write_jsonl(config["output"], records)

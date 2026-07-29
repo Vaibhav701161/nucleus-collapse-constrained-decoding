@@ -120,14 +120,18 @@ def step_grid(
     if n_allowed == 0:
         raise AllMaskedError("grammar masked every token")
 
+    all_allowed = n_allowed == logits.numel()
     needed_temperatures = set(temperatures) | {0.7, 1.0, 1.3}
     free_by_temperature = {
         value: temperature_distribution(logits, value) for value in needed_temperatures
     }
-    constrained_by_temperature = {
-        value: temperature_distribution(logits, value, allowed)
-        for value in needed_temperatures
-    }
+    if all_allowed:
+        constrained_by_temperature = free_by_temperature
+    else:
+        constrained_by_temperature = {
+            value: temperature_distribution(logits, value, allowed)
+            for value in needed_temperatures
+        }
     free_at_one = free_by_temperature[1.0]
     constrained_at_one = constrained_by_temperature[1.0]
     z_t = float(free_at_one[allowed].sum())
@@ -149,11 +153,14 @@ def step_grid(
         cons_support = 1 if temperature == 0 else n_allowed
         h_cons = entropy(constrained)
         free_sizes = _nucleus_sizes(free, top_ps, free_support)
-        constrained_sizes = _nucleus_sizes(
-            constrained[allowed],
-            top_ps,
-            cons_support,
-        )
+        if all_allowed:
+            constrained_sizes = free_sizes
+        else:
+            constrained_sizes = _nucleus_sizes(
+                constrained[allowed],
+                top_ps,
+                cons_support,
+            )
 
         for top_p in top_ps:
             k_free = free_sizes[top_p]

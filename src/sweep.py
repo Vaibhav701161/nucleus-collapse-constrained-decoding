@@ -69,3 +69,35 @@ def topk_coverage_rows(path: str | Path) -> list[dict]:
                     }
                 )
     return rows
+
+
+def generation_rows(path: str | Path) -> list[dict]:
+    runs = {}
+    source = "unknown"
+    rows = []
+
+    for record in read_jsonl(path):
+        if record.get("record_type") == "header":
+            source = record.get("source", source)
+        elif record.get("record_type") == "generation_start":
+            runs[record["run_id"]] = record
+        elif record.get("record_type") == "generation_end":
+            run = runs[record["run_id"]]
+            try:
+                json.loads(record["output"])
+                json_valid = True
+            except json.JSONDecodeError:
+                json_valid = False
+            rows.append(
+                {
+                    "source": source,
+                    "run_id": record["run_id"],
+                    "model": run["model"],
+                    "schema": run["schema"],
+                    "condition": run["condition"],
+                    "finished": record["finished"],
+                    "json_valid": json_valid,
+                    "output_tokens": len(record["token_ids"]),
+                }
+            )
+    return rows

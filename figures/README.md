@@ -1,9 +1,8 @@
 # Figure status
 
-The five figures here use the Qwen2.5-0.5B one-schema smoke run. Each one says
-so in the lower-right corner. I keep them to check the plotting path and file
-formats.
+Figures 01, 02, 03, 05, and 06 use the Qwen2.5-1.5B E1 run across all six
+schemas. Their source tables are `data/aggregates/e1_summary.csv` and
+`data/aggregates/step_summary.csv`.
 
-Figure 04 is absent because E2 has not run. `analysis/figures.py` will create
-it from `data/aggregates/e2_diversity.csv`. A full E1 aggregate takes priority
-automatically when it is present.
+Figure 04 uses the 6,144-sample E2 aggregate in
+`data/aggregates/e2_diversity.csv`.

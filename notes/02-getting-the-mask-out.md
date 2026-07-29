@@ -25,3 +25,15 @@ prefixes. That also gave zero mismatches. The check is run at the start of
 This is still a small check. It covers integer syntax and model-head padding.
 It does not establish agreement on nested objects, patterns, escapes, or
 property order.
+
+The Llama tokenizer found a second bug. Encoding `{"a":12}` at the start of a
+sequence returns a SentencePiece token whose grammar bytes are actually
+` {"`, with a leading space. The normal tokenizer decode hides that initial
+space, so my prefix printout looked fine while XGrammar correctly rejected
+the token in the no-whitespace test.
+
+I now obtain the same text after a one-character marker and keep the suffix
+whose grammar bytes exactly equal `{"a":12}`. With that tokenization, the hand
+recognizer, XGrammar, and Outlines have zero mismatches at all seven prefixes
+for both Qwen and TinyLlama. This is precisely the sort of tokenizer detail
+the tiny check was meant to catch.

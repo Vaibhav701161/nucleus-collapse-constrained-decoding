@@ -1,0 +1,33 @@
+model,schema,seed,order,max_new_tokens,output,error,both_succeeded,output_differs,outcome_differs
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,17,mask_first,64,"{
+  ""message"": ""Request failed""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,17,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,18,mask_first,64,"{
+  ""message"": ""Request failed""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,18,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,19,mask_first,64,"{
+  ""message"": ""Failed to retrieve data""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,19,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,20,mask_first,64,"{
+  ""message"": ""Failed to retrieve data from the server""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,20,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,21,mask_first,64,"{
+  ""message"": ""Failed request""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,21,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,22,mask_first,64,"{
+  ""message"": ""Failed to retrieve data from the API""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,22,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,23,mask_first,64,"{
+  ""message"": ""Request failed""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,23,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,24,mask_first,64,"{
+  ""message"": ""Request failed, please try again.""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,03-free-string,24,mask_last,64,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True

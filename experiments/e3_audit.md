@@ -101,12 +101,14 @@ mask -> temperature -> top-p
 temperature -> top-p -> mask
 ```
 
-I ran four seeds on 2026-07-29 with Qwen2.5-0.5B and the tight enum schema.
-Mask-first produced a complete valid object for all four. Mask-last failed
-for all four with `probability tensor contains either inf, nan or element <
-0`. The top-p set and legal-token set had an empty intersection during those
-runs, then the ordinary sampling path reached an invalid probability row.
+I ran four tight-enum seeds and eight free-string seeds on 2026-07-29 with
+Qwen2.5-0.5B. Mask-first produced a complete valid object for all twelve.
+Mask-last failed all twelve with `probability tensor contains either inf, nan
+or element < 0`. The top-p set and legal-token set had an empty intersection
+during those runs, then the ordinary sampling path reached an invalid
+probability row.
 
-This is an edge-case check, not an output-quality comparison. I still need a
-less restrictive schema where both orders finish. The rows are in
-`data/aggregates/e3_hf_order.csv`.
+The looser string values did not help because the object still has required
+structural tokens. This is a failure-mode check, not an output-quality
+comparison. The rows are in `data/aggregates/e3_hf_order.csv` and
+`data/aggregates/e3_hf_order_free_string.csv`.

@@ -119,9 +119,14 @@ def diversity_curve() -> None:
         return
     data = pd.read_csv(path)
     figure, axis = plt.subplots(figsize=(6.4, 4.0))
-    for condition, part in data.groupby("condition"):
+    for (top_p, condition), part in data.groupby(["top_p", "condition"]):
         grouped = part.groupby("temperature")["distinct_fraction"].mean()
-        axis.plot(grouped.index, grouped.values, marker="o", label=condition)
+        axis.plot(
+            grouped.index,
+            grouped.values,
+            marker="o",
+            label=f"{condition}, p={top_p:g}",
+        )
     axis.set_xlabel("temperature")
     axis.set_ylabel("distinct outputs / 64")
     axis.set_ylim(-0.02, 1.02)
@@ -150,6 +155,14 @@ def pressure_scatter(steps: pd.DataFrame) -> None:
     pressure = -np.log(np.clip(data["Z_t"].to_numpy(), 1e-30, 1))
     collapsed = data["collapse"].astype(int).to_numpy()
     scatter.scatter(pressure, collapsed, s=14, alpha=0.45)
+    correlation = data["Z_t"].corr(data["collapse"].astype(float))
+    scatter.text(
+        0.98,
+        0.05,
+        f"corr(Z_t, collapse) = {correlation:.3f}",
+        transform=scatter.transAxes,
+        ha="right",
+    )
     top.hist(pressure, bins=24)
     right.hist(collapsed, bins=[-0.25, 0.25, 0.75, 1.25], orientation="horizontal")
     scatter.set_xlabel("constraint pressure, -log Z_t (nats)")
