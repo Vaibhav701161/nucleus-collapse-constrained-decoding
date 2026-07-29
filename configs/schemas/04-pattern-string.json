@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Pattern string",
+  "type": "object",
+  "properties": {
+    "ticket": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}-[0-9]{4}$"
+    }
+  },
+  "required": ["ticket"],
+  "additionalProperties": false
+}

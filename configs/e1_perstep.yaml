@@ -1,0 +1,36 @@
+seed: 17
+output: data/runs/e1.jsonl
+smoke_output: data/runs/smoke.jsonl
+cpu_smoke_output: data/runs/cpu-model-smoke.jsonl
+top_logits: 4096
+max_new_tokens: 128
+smoke_steps: 18
+cpu_smoke_max_new_tokens: 32
+temperatures: [0.0, 0.3, 0.5, 0.7, 1.0, 1.3, 1.5]
+top_p: [0.5, 0.8, 0.9, 0.95, 0.99, 1.0]
+reference_sampling:
+  temperature: 1.0
+  top_p: 1.0
+models:
+  primary:
+    name: Qwen/Qwen2.5-1.5B-Instruct
+    device: auto
+    dtype: float16
+  cpu_smoke:
+    name: Qwen/Qwen2.5-0.5B-Instruct
+    device: cpu
+    dtype: float32
+  tokenizer_crosscheck:
+    name: TinyLlama/TinyLlama-1.1B-Chat-v1.0
+    device: auto
+    dtype: float16
+schemas:
+  - configs/schemas/01-tight-enum.json
+  - configs/schemas/02-integer.json
+  - configs/schemas/03-free-string.json
+  - configs/schemas/04-pattern-string.json
+  - configs/schemas/05-mixed-object.json
+  - configs/schemas/06-reasoning-first.json
+prompts:
+  - "Return a plausible record for a failed API request."
+  - "Create a small example that matches the requested fields."

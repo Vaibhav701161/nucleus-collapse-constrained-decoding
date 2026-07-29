@@ -1,0 +1,17 @@
+model,schema,seed,order,max_new_tokens,output,error,both_succeeded,output_differs,outcome_differs
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,17,mask_first,32,"{
+  ""label"": ""bug""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,17,mask_last,32,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,18,mask_first,32,"{
+  ""label"": ""question""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,18,mask_last,32,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,19,mask_first,32,"{
+  ""label"": ""bug""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,19,mask_last,32,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,20,mask_first,32,"{
+  ""label"": ""bug""
+}",,False,,True
+Qwen/Qwen2.5-0.5B-Instruct,01-tight-enum,20,mask_last,32,,"probability tensor contains either `inf`, `nan` or element < 0",False,,True

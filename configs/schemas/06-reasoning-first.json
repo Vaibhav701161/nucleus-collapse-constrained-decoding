@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mixed object with reasoning first",
+  "type": "object",
+  "properties": {
+    "reasoning": {"type": "string"},
+    "service": {"type": "string"},
+    "status": {"type": "string", "enum": ["ok", "degraded", "down"]},
+    "attempts": {"type": "integer"},
+    "retry": {"type": "boolean"},
+    "tags": {
+      "type": "array",
+      "items": {"type": "string"},
+      "maxItems": 3
+    },
+    "owner": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "team": {"type": "string"}
+      },
+      "required": ["name", "team"],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "reasoning",
+    "service",
+    "status",
+    "attempts",
+    "retry",
+    "tags",
+    "owner"
+  ],
+  "additionalProperties": false
+}

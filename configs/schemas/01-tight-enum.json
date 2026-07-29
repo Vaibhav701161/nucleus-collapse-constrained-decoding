@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tight enum",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "enum": ["bug", "feature", "question", "docs", "other"]
+    }
+  },
+  "required": ["label"],
+  "additionalProperties": false
+}
