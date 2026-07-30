@@ -7,6 +7,10 @@ free-choice step. When I withheld the schema in a controlled follow-up, legal
 probability mass fell and the mask began changing nuclei. Prompt conditioning
 was part of the mechanism.
 
+**Article:** [I Expected JSON Grammar Masks to Kill Sampling Diversity. The
+Prompt Got There
+First.](https://dev.to/vaibhav_mittal_ac22a2c5d6/i-expected-json-grammar-masks-to-kill-sampling-diversity-the-prompt-got-there-first-55fj)
+
 The question I measured was narrow: when the grammar leaves more than one
 legal token, how often does nucleus sampling still keep only one? The study
 records one set of raw logits and masks, then evaluates a grid of temperatures
@@ -77,6 +81,62 @@ When I reversed the Hugging Face processor order for twelve enum and
 free-string seeds, mask-first finished all twelve and top-p-first failed all
 twelve on an invalid probability row.
 
+## Checks that mattered
+
+I did not want the experiment to depend on trusting one grammar library.
+For the small schema `{"a":<integer>}`, I wrote a byte-level recognizer and
+compared its allowed tokens with XGrammar at every prefix. I also compared
+XGrammar with Outlines on the same prefixes.
+
+The first hand check exposed 271 padded model-head rows that were not real
+tokenizer entries. TinyLlama then exposed a separate SentencePiece
+leading-space case. Both bugs were in my checking code rather than XGrammar,
+which is why the independent check was useful.
+
+I also read the sampling paths in pinned versions of Transformers, vLLM, and
+SGLang to confirm that their built-in grammar masks run before top-p. The
+commit links and line references are in
+[`experiments/e3_audit.md`](experiments/e3_audit.md).
+
+## Reading that shaped the experiment
+
+These were the closest papers I found before running the full sweep:
+
+- [Grammar-Aligned Decoding](https://arxiv.org/abs/2405.21047) studies how
+  local token masking can distort a model's distribution. My measurement is
+  narrower and asks what happens to the post-mask top-p nucleus.
+- [JSONSchemaBench](https://arxiv.org/abs/2501.10868) compares structured
+  generation systems on schema coverage, efficiency, and output quality. It
+  helped define what this project was not trying to benchmark.
+- [Let Me Speak Freely?](https://aclanthology.org/2024.emnlp-industry.91/)
+  measures how format restrictions affect task performance. It gave me a
+  reason to look beyond simple JSON validity.
+- [Lost in Space](https://arxiv.org/abs/2502.14969) studies token formats and
+  leading whitespace. It became directly relevant when the Llama tokenizer
+  produced two token IDs for the same visible opening brace.
+- [XGrammar](https://arxiv.org/abs/2411.15100) and
+  [Efficient Guided Generation](https://arxiv.org/abs/2307.09702) describe the
+  grammar-mask machinery and its runtime cost.
+
+I did not find a paper reporting the exact fraction of non-forced steps whose
+post-mask nucleus has size one. The full search terms and the prediction I
+wrote before running the models are in
+[`notes/01-what-im-testing.md`](notes/01-what-im-testing.md).
+
+## Data and figures
+
+Raw JSONL runs stay out of Git because they are large. The smaller artifacts
+needed to check the claims are committed:
+
+| artifact | contents |
+| --- | --- |
+| [`e4_step_summary.csv`](data/aggregates/e4_step_summary.csv) | reference-setting per-step results for both models |
+| [`e5_model_summary.csv`](data/aggregates/e5_model_summary.csv) | generation-level collapse means, spread, and pooled counts |
+| [`e5_correlations.csv`](data/aggregates/e5_correlations.csv) | `Z_t` and collapse correlations |
+| [`e2_diversity.csv`](data/aggregates/e2_diversity.csv) | the 6,144-output diversity sweep |
+| [`e6_prompt_ablation.csv`](data/aggregates/e6_prompt_ablation.csv) | schema-shown versus schema-withheld summary |
+| [`figures/`](figures/) | PNG and PDF versions of all seven plots |
+
 ## Caveats
 
 Two models, two prompts, and 12 constrained generations per model are still a
@@ -103,11 +163,12 @@ prefix and will be wrong around some escaped strings. At `top_p=1.0`,
 therefore drawn from the `top_p=0.9` step table. These six schemas cover a few
 useful shapes, not JSON Schema as a whole.
 
-Article: [not published yet](#)
-
 ## Repository map
 
-The experiment entry points are in `experiments/`. Metric code is isolated in
-`src/metrics.py`, and the generation hook is in `src/instrument.py`. I kept the
-working notes in `notes/`, including failed attempts and questions I have not
-settled.
+The experiment entry points are in [`experiments/`](experiments/). Metric code
+is isolated in [`src/metrics.py`](src/metrics.py), and the generation hook is
+in [`src/instrument.py`](src/instrument.py). Configured schemas and sampling
+grids are in [`configs/`](configs/). I kept the dated working notes in
+[`notes/`](notes/), including failed attempts and questions I have not settled.
+The DEV article source is kept in
+[`article/devto.md`](article/devto.md).
