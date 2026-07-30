@@ -1,10 +1,11 @@
-# Nucleus collapse in JSON generation
+# When the prompt gets there before the grammar
 
 I expected a JSON grammar mask to make top-p sampling much narrower. That was
-not the main result. For Qwen2.5-1.5B, the model's distribution was already so
-sharp that applying the mask did not change the nucleus size on any measured
-free-choice step. TinyLlama showed a modest mask effect, so this looks more
-like a model property than a general consequence of constrained decoding.
+not the main result when the full schema was included in the prompt. For
+Qwen2.5-1.5B, applying the mask did not change the nucleus size on any measured
+free-choice step. When I withheld the schema in a controlled follow-up, legal
+probability mass fell and the mask began changing nuclei. Prompt conditioning
+was part of the mechanism.
 
 The question I measured was narrow: when the grammar leaves more than one
 legal token, how often does nucleus sampling still keep only one? The study
@@ -22,6 +23,7 @@ make e1
 make e2
 make e4
 make e5
+make e6
 make figs
 ```
 
@@ -57,6 +59,14 @@ Constraint mass did not explain which steps collapsed. Pearson correlation
 between `Z_t` and the collapse flag was -0.020 for Qwen and -0.056 for
 TinyLlama.
 
+The original prompts included the full JSON schema. In a follow-up on the
+mixed-object schema, I kept the model, user request, grammar, sampler settings,
+and eight seeds fixed while removing only the schema text from the prompt.
+Generation-level mean legal mass fell from 0.9996 to 0.7962. The mask changed
+0 of 543 free-choice nuclei when the schema was shown and 120 of 556 when it
+was withheld. In the withheld condition it raised collapse from 59.5% to
+72.3%, a 12.8 percentage-point increase.
+
 E2 used three schemas, two prompts, 64 seeds, four temperatures, two top-p
 values, and two conditions: 6,144 Qwen samples in total. At `top_p=0.9`, mean
 constrained distinct-output rate rose from 14.3% at `T=0.3` to 60.7% at
@@ -74,6 +84,10 @@ small sample. Steps within a generation share a prompt, schema, and prefix, so
 the step totals are descriptive rather than independent sample sizes. E2
 covers Qwen and three schemas only, and some `T=1.5` samples hit the 128-token
 limit.
+
+The prompt ablation covers one model, one schema, one prompt, and eight matched
+seeds per condition. It isolates the schema text in this setup, but it does
+not establish the size of that effect across models or production prompts.
 
 TinyLlama's free control produced valid JSON in 0 of 12 generations. Both
 prompts reached the 128-token cap in four of the six schemas. Its cross-model

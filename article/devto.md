@@ -1,4 +1,4 @@
-# I Expected JSON Grammar Masks to Kill Sampling Diversity. They Didn't.
+# I Expected JSON Grammar Masks to Kill Sampling Diversity. The Prompt Got There First.
 
 I started this project with a fairly simple suspicion.
 
@@ -12,14 +12,21 @@ capturing the logits, checking the masks, and running 6,144 sampled outputs, I
 got a less convenient answer.
 
 For Qwen2.5-1.5B-Instruct, the sampler did collapse to one token very often,
-but the grammar mask was not causing it. The model had already made up its
-mind.
+but the grammar mask was not causing it in my main run. The model had already
+made up its mind after seeing the full schema in the prompt.
 
-That negative result became the useful part of the project.
+> **A mask can remove 99% of token IDs while removing almost none of the
+> model's probability mass.**
+
+That sentence explained the first result. Then I withheld the schema from the
+prompt and ran the comparison again. Legal probability mass fell from 0.9996
+to 0.7962, and the mask started changing nuclei. The prompt had been doing
+more work than I had given it credit for.
 
 > **The short version:** Qwen's grammar mask changed the nucleus size on 0 of
-> 427 measured free-choice steps. TinyLlama's mask changed it on 38 of 504.
-> The high collapse rate was mostly already present in the models.
+> 427 measured free-choice steps when the schema was shown. In a matched
+> follow-up with the schema withheld, it changed 120 of 556. TinyLlama's mask
+> changed 38 of 504 in the original run.
 
 ## In this article
 
@@ -28,6 +35,7 @@ That negative result became the useful part of the project.
 - [Whole-output diversity](#whole-output-diversity)
 - [Order of operations](#order-of-operations-can-fail-completely)
 - [Implementation notes](#implementation-notes)
+- [What this changes in practice](#what-this-changes-in-practice)
 - [What I would claim now](#what-i-would-claim-now)
 
 ## Measuring collapse
@@ -108,6 +116,11 @@ The main run used:
 The schemas covered a tight enum, an integer, a free string, a patterned
 string, a mixed object, and a mixed object with a reasoning string first.
 
+One prompt detail is essential: `_prompt_text` appended the complete JSON
+schema to the user message. Qwen saw the field names, types, enum values, and
+required properties before I measured its legal probability mass. That setup
+is common, but it is not the only way structured-output systems are built.
+
 ### Checking the mask
 
 Every result depends on the legal-token mask being right, so I started with a
@@ -152,9 +165,9 @@ the ID change as a tokenizer diagnostic, not as a changed output.
 
 ### Qwen: the two histograms are the same
 
-At `T=0.7` and `top_p=0.9`, Qwen had 427 free-choice steps across 12
-constrained generations. The nucleus contained one token on 336 of those
-steps, a pooled rate of 78.7%.
+With the full schema in the prompt, at `T=0.7` and `top_p=0.9`, Qwen had 427
+free-choice steps across 12 constrained generations. The nucleus contained
+one token on 336 of those steps, a pooled rate of 78.7%.
 
 The step count is not an independent sample size. Steps inside one generation
 share a prompt, a schema, and a prefix. Giving each of the 12 generations
@@ -177,13 +190,10 @@ The free and constrained histograms sit directly on top of each other.
 *Figure 1. Free and constrained nucleus sizes at `T=0.7` and `top_p=0.9`.
 The two distributions overlap.*
 
-Qwen was prompted to return JSON and was already assigning almost all of its
+Qwen had the schema in its prompt and was already assigning almost all of its
 probability to legal continuations. The mask removed vocabulary entries, but
 hardly any probability. Removing low-probability tokens did not change the
 top-p prefix.
-
-This distinction matters. A mask can remove 99% of token IDs while removing
-almost none of the model's probability mass.
 
 The wider grid behaved in the expected direction. Lower temperature and lower
 top-p produced more one-token nuclei. At `top_p=1.0`, there is no truncation,
@@ -193,6 +203,46 @@ so a free-choice step cannot count as collapsed under this definition.
 
 *Figure 2. Qwen collapse rate over the complete temperature and top-p grid.
 At `top_p=1.0`, there is no nucleus truncation.*
+
+### The prompt got there first
+
+I ran a paired follow-up on the mixed-object schema. It includes strings, an
+enum, an integer, a boolean, an array, and a nested object. I used one prompt
+that still made sense without the schema:
+
+```text
+Return a plausible record for a failed API request.
+```
+
+The model, grammar, sampler settings, and seeds 101 through 108 stayed fixed.
+The only change was whether the full schema was appended to the user message.
+
+| measurement | schema shown | schema withheld |
+| --- | ---: | ---: |
+| generations | 8 | 8 |
+| prompt tokens | 306 | 30 |
+| free-choice steps | 543 | 556 |
+| mean generation `Z_t` | 0.9996 | 0.7962 |
+| SD of generation `Z_t` | 0.0001 | 0.0173 |
+| mask changed nucleus size | 0 | 120 |
+| free counterfactual collapse | 82.9% | 59.5% |
+| constrained collapse | 82.9% | 72.3% |
+| mask-added collapse | 0.0 points | 12.8 points |
+
+![Legal probability mass and collapse with the schema shown or withheld](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/07-schema-prompt-ablation.png)
+
+*Figure 3. Eight matched seeds on the mixed-object schema. Points in the left
+panel are generation means; black markers show the mean and standard
+deviation.*
+
+All 16 constrained generations finished and parsed as JSON. Every matched seed
+had lower mean legal mass with the schema withheld. The mean paired drop was
+0.2034. In the withheld condition, the mask changed 21.6% of free-choice
+nuclei and changed the top token on 106 steps.
+
+This is the mechanism I had missed. The mask's effect depends partly on how
+much the prompt has already concentrated probability on legal tokens. It is
+not determined by the model and grammar alone.
 
 ### TinyLlama moved, but not by much
 
@@ -231,7 +281,7 @@ for the free-string schema to 94.4% for the tight enum. TinyLlama ranged from
 
 ![Collapse rate by schema and grammar position](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/03-collapse-by-position.png)
 
-*Figure 3. Qwen collapse rates by schema and approximate grammar position.*
+*Figure 4. Qwen collapse rates by schema and approximate grammar position.*
 
 The position labels in this figure come from the decoded prefix. They are
 useful for a rough breakdown, but a token that crosses two grammar positions
@@ -253,7 +303,7 @@ Both are effectively zero in this sample.
 
 ![Constraint pressure against the collapse flag for Qwen](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/05-pressure-vs-collapse.png)
 
-*Figure 4. Constraint pressure against the collapse flag for Qwen. The
+*Figure 5. Constraint pressure against the collapse flag for Qwen. The
 correlation is -0.020.*
 
 The Qwen plot is mostly a pile of points near zero pressure because `Z_t` is
@@ -292,14 +342,15 @@ temperature:
 
 ![Distinct output rate across temperature and top-p settings](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/04-output-diversity.png)
 
-*Figure 5. Mean distinct-output rate across three schemas and two prompts,
+*Figure 6. Mean distinct-output rate across three schemas and two prompts,
 with 64 seeds in each cell.*
 
 The constrained curve is not flat. Temperature plainly still did something.
 For the free-string and mixed-object schemas, constrained and free distinct
 counts matched in every `top_p=0.9` cell on both prompts. The visible gap at
 high temperature came mainly from the enum schema, where the grammar limits
-the field to five values.
+the field to five values. That gap is the schema doing its job, not evidence
+that the sampler settings had been disabled.
 
 There is a length caveat at `T=1.5`. Some outputs hit the 128-token cap, and a
 truncated string still counts as distinct. I would not treat the final points
@@ -313,7 +364,7 @@ nearly the same.
 
 ![Per-step sensitivity to a temperature change](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/06-sampler-sensitivity.png)
 
-*Figure 6. Total variation distance between each Qwen step's distribution at
+*Figure 7. Total variation distance between each Qwen step's distribution at
 `T=0.7` and `T=1.3`.*
 
 ---
@@ -364,27 +415,52 @@ figures, configs, source, and notes. The full repository is available here:
 
 ---
 
+## What this changes in practice
+
+If the complete schema is already in the prompt, my Qwen results suggest that
+a high one-token nucleus rate may be the model being confident, not the
+grammar secretly turning sampling into greedy decoding. Temperature still
+changed whole-output diversity in that setup.
+
+If the schema is enforced by an API or gateway but withheld from the model,
+the mask can do much more work. That is the setup where I would measure legal
+probability mass and compare free and constrained nuclei on my own prompts
+before assuming ordinary sampling settings behave the same way.
+
+The practical question includes both the grammar engine and how much of the
+output contract the model saw before decoding began.
+
+---
+
 ## What I would claim now
 
 I would not say that JSON grammar masks generally collapse top-p sampling.
 Two small models and twelve constrained generations per model are nowhere near
 enough for that claim.
 
+The prompt ablation is smaller still: one model, one schema, one prompt, and
+eight matched seeds per condition. I read it as a mechanism check, not an
+estimate of what every hidden-schema deployment will do.
+
 What these runs do show is more specific:
 
 1. A one-token nucleus can be common even after forced syntax steps are
    removed.
-2. For Qwen2.5-1.5B-Instruct, the grammar mask did not cause that collapse at
-   `T=0.7` and `top_p=0.9`.
-3. TinyLlama showed a modest, model-dependent mask effect of about five
+2. For Qwen2.5-1.5B-Instruct with the full schema in the prompt, the grammar
+   mask did not cause that collapse at `T=0.7` and `top_p=0.9`.
+3. Withholding one mixed-object schema dropped mean generation `Z_t` from
+   0.9996 to 0.7962 and produced a 12.8-point mask effect on collapse.
+4. TinyLlama showed a modest, model-dependent mask effect of about five
    percentage points.
-4. Constraint mass did not predict collapse in either model.
-5. Temperature continued to change whole-output diversity in the larger Qwen
+5. Within the original schema-shown runs, constraint mass did not predict
+   collapse in either model.
+6. Temperature continued to change whole-output diversity in the larger Qwen
    run.
 
 I began with a story about grammar masks silently disabling sampling. The
-measurements did not support it. The model's own sharpness was the bigger
-effect, at least here.
+first measurements did not support it because the prompt had already pushed
+Qwen onto legal tokens. When I removed that prompt information, the grammar
+became visible in both probability mass and nucleus size.
 
 That is not the result I planned to write up, but it is the one the logits
 gave me.

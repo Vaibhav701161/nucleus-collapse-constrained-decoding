@@ -2,7 +2,7 @@ from types import SimpleNamespace
 
 import torch
 
-from src.instrument import generate_output, generate_output_batch
+from src.instrument import _prompt_text, generate_output, generate_output_batch
 
 
 class ToyTokenizer:
@@ -21,6 +21,24 @@ class ToyTokenizer:
             for token_id in token_ids
             if not skip_special_tokens or token_id != self.eos_token_id
         )
+
+
+def test_prompt_can_withhold_the_schema():
+    tokenizer = ToyTokenizer()
+    schema = {"type": "object", "required": ["label"]}
+
+    visible = _prompt_text(tokenizer, "Return a record.", schema)
+    withheld = _prompt_text(
+        tokenizer,
+        "Return a record.",
+        schema,
+        include_schema=False,
+    )
+
+    assert '"required": [' in visible
+    assert "Return only JSON matching this schema:" in visible
+    assert withheld.endswith("\n\nReturn a record.\n")
+    assert "required" not in withheld
 
 
 class ToyModel(torch.nn.Module):

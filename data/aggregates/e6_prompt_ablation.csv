@@ -1,0 +1,3 @@
+prompt_condition,generations,prompt_tokens,free_choice_steps,mean_generation_Z_t,sd_generation_Z_t,min_generation_Z_t,max_generation_Z_t,nucleus_changed_steps,top_token_changed_steps,pooled_mean_Z_t,free_collapse_rate,constrained_collapse_rate,nucleus_changed_rate,mask_added_collapse_points
+schema shown,8,306,543,0.9996224350478532,7.168898547370533e-05,0.9995197102205077,0.9996988101611062,0,0,0.9996231977671769,0.8287292817679558,0.8287292817679558,0.0,0.0
+schema withheld,8,30,556,0.7962022080687482,0.017292252234068335,0.7767320016342506,0.8231731819053382,120,106,0.7962953722605792,0.5953237410071942,0.7230215827338129,0.2158273381294964,12.769784172661868

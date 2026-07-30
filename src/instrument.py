@@ -164,10 +164,19 @@ def load_model(model_config: dict):
     return model, tokenizer, device
 
 
-def _prompt_text(tokenizer, prompt: str, schema: dict) -> str:
-    request = f"{prompt}\n\nReturn only JSON matching this schema:\n" + json.dumps(
-        schema, indent=2
-    )
+def _prompt_text(
+    tokenizer,
+    prompt: str,
+    schema: dict,
+    *,
+    include_schema: bool = True,
+) -> str:
+    request = prompt
+    if include_schema:
+        request += "\n\nReturn only JSON matching this schema:\n" + json.dumps(
+            schema,
+            indent=2,
+        )
     messages = [
         {"role": "system", "content": "Answer with the requested JSON object."},
         {"role": "user", "content": request},
@@ -192,9 +201,15 @@ def capture_generation(
     *,
     constrained: bool,
     run_id: str,
+    include_schema: bool = True,
 ) -> list[dict]:
     device = next(model.parameters()).device
-    text = _prompt_text(tokenizer, prompt, schema)
+    text = _prompt_text(
+        tokenizer,
+        prompt,
+        schema,
+        include_schema=include_schema,
+    )
     encoded = tokenizer(text, return_tensors="pt")
     input_ids = encoded["input_ids"].to(device)
     attention_mask = encoded["attention_mask"].to(device)
@@ -211,6 +226,9 @@ def capture_generation(
             "prompt": prompt,
             "model": model.config.name_or_path,
             "condition": "constrained" if constrained else "free",
+            "schema_in_prompt": include_schema,
+            "prompt_tokens": int(input_ids.shape[1]),
+            "seed": config["seed"],
         }
     ]
     past = None

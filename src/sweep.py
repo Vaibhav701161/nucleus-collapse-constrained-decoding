@@ -32,6 +32,9 @@ def grid_rows(path: str | Path) -> list[dict]:
                 "grammar_position": record["grammar_position"],
                 "field_path": record["field_path"],
             }
+            for key in ["schema_in_prompt", "prompt_tokens", "seed"]:
+                if key in run:
+                    common[key] = run[key]
             for cell in record["grid"]:
                 rows.append(common | cell)
     return rows

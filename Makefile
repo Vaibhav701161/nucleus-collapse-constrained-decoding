@@ -1,7 +1,7 @@
 PYTHON ?= .venv/bin/python
 UV_HTTP_TIMEOUT ?= 300
 
-.PHONY: setup setup-cpu test smoke smoke-model data e1 e2 e3 e4 e5 tables figs clean-results
+.PHONY: setup setup-cpu test smoke smoke-model data e1 e2 e3 e4 e5 e6 tables figs clean-results
 
 setup:
 	uv venv --python 3.11 .venv
@@ -23,7 +23,7 @@ smoke-model:
 	$(PYTHON) experiments/e1_run.py --config configs/e1_perstep.yaml --cpu-model
 	$(PYTHON) analysis/tables.py --input data/runs/cpu-model-smoke.jsonl
 
-data: e1 e2 e3 e4 e5
+data: e1 e2 e3 e4 e5 e6
 
 e1:
 	$(PYTHON) experiments/e1_run.py --config configs/e1_perstep.yaml
@@ -42,6 +42,10 @@ e4:
 
 e5:
 	$(PYTHON) analysis/e5_followups.py
+
+e6:
+	$(PYTHON) experiments/e6_prompt_ablation.py --config configs/e6_prompt_ablation.yaml
+	$(PYTHON) analysis/e6_prompt_ablation.py
 
 tables:
 	$(PYTHON) analysis/tables.py --input data/runs/e1.jsonl

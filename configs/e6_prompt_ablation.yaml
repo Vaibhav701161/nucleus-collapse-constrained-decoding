@@ -1,0 +1,15 @@
+output: data/runs/e6_prompt_ablation.jsonl
+top_logits: 4096
+max_new_tokens: 128
+temperatures: [0.7]
+top_p: [0.9]
+reference_sampling:
+  temperature: 1.0
+  top_p: 1.0
+model:
+  name: Qwen/Qwen2.5-1.5B-Instruct
+  device: auto
+  dtype: float16
+schema: configs/schemas/05-mixed-object.json
+prompt: "Return a plausible record for a failed API request."
+seeds: [101, 102, 103, 104, 105, 106, 107, 108]
