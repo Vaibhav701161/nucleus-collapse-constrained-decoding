@@ -1,3 +1,3 @@
-model,step_Z_collapse_corr,generation_noncanonical_collapse_corr
-Qwen/Qwen2.5-1.5B-Instruct,-0.020095515479002266,
-TinyLlama/TinyLlama-1.1B-Chat-v1.0,-0.05647816203048495,
+model,step_Z_collapse_corr
+Qwen/Qwen2.5-1.5B-Instruct,-0.020095515479002266
+TinyLlama/TinyLlama-1.1B-Chat-v1.0,-0.05647816203048495

@@ -13,7 +13,7 @@ setup-cpu:
 	UV_HTTP_TIMEOUT=$(UV_HTTP_TIMEOUT) uv pip install --python .venv/bin/python -r requirements.txt
 
 test:
-	$(PYTHON) -m pytest -q
+	$(PYTHON) -m pytest -q tests
 
 smoke:
 	$(PYTHON) experiments/e1_run.py --config configs/e1_perstep.yaml --smoke

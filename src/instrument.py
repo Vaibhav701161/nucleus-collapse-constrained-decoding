@@ -303,7 +303,7 @@ def generate_output(
     encoded = tokenizer(text, return_tensors="pt")
     model_input = encoded["input_ids"].to(device)
     attention_mask = encoded["attention_mask"].to(device)
-    generator = torch.Generator(device="cpu").manual_seed(seed)
+    generator = torch.Generator(device=device).manual_seed(seed)
     generated_ids = []
     past = None
     if masker:
@@ -317,11 +317,11 @@ def generate_output(
             use_cache=True,
         )
         past = output.past_key_values
-        logits = output.logits[0, -1].detach().to("cpu", dtype=torch.float32)
+        logits = output.logits[0, -1].detach().to(device=device, dtype=torch.float32)
         allowed = (
-            masker.allowed_mask()
+            masker.allowed_mask().to(device)
             if masker
-            else torch.ones(logits.numel(), dtype=torch.bool)
+            else torch.ones(logits.numel(), dtype=torch.bool, device=device)
         )
         token_id = _sample_token(logits, allowed, temperature, top_p, generator)
         generated_ids.append(token_id)

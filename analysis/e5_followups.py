@@ -12,6 +12,23 @@ RAW = Path("data/runs/e4.jsonl")
 AGGREGATES = Path("data/aggregates")
 
 
+def tokenization_roundtrip(tokenizer, token_ids: list[int]) -> dict:
+    decode_options = {
+        "skip_special_tokens": False,
+        "clean_up_tokenization_spaces": False,
+    }
+    decoded = tokenizer.decode(token_ids, **decode_options)
+    reencoded = tokenizer.encode(decoded, add_special_tokens=False)
+    roundtrip = tokenizer.decode(reencoded, **decode_options)
+    return {
+        "reencoded_count": len(reencoded),
+        "retokenized_ids_changed": reencoded != token_ids,
+        "decoded_bytes_changed": (
+            decoded.encode("utf-8") != roundtrip.encode("utf-8")
+        ),
+    }
+
+
 def constrained_generations():
     starts = {}
     rows = []
@@ -44,14 +61,11 @@ def main() -> None:
     rows = []
     for row in generations:
         tokenizer = tokenizers[row["model"]]
-        decoded = tokenizer.decode(row["token_ids"])
-        reencoded = tokenizer.encode(decoded, add_special_tokens=False)
         rows.append(
             {
                 **row,
                 "token_count": len(row["token_ids"]),
-                "reencoded_count": len(reencoded),
-                "noncanonical": reencoded != row["token_ids"],
+                **tokenization_roundtrip(tokenizer, row["token_ids"]),
             }
         )
 
@@ -62,6 +76,7 @@ def main() -> None:
         steps.groupby("run_id")
         .agg(
             free_choice_steps=("collapse", "size"),
+            collapsed_steps=("collapse", "sum"),
             collapse_rate=("collapse", "mean"),
         )
         .reset_index()
@@ -72,34 +87,44 @@ def main() -> None:
         details.groupby(["model", "schema"])
         .agg(
             generations=("run_id", "size"),
-            noncanonical=("noncanonical", "sum"),
-            noncanonical_rate=("noncanonical", "mean"),
+            decoded_byte_changes=("decoded_bytes_changed", "sum"),
+            decoded_byte_change_rate=("decoded_bytes_changed", "mean"),
             mean_collapse_rate=("collapse_rate", "mean"),
         )
         .reset_index()
     )
 
-    correlations = []
-    for model, part in steps.groupby("model"):
-        joined = details[details["model"] == model]
-        token_correlation = None
-        if joined["noncanonical"].nunique() > 1:
-            token_correlation = (
-                joined["noncanonical"].astype(float).corr(joined["collapse_rate"])
-            )
-        correlations.append(
-            {
-                "model": model,
-                "step_Z_collapse_corr": part["Z_t"].corr(
-                    part["collapse"].astype(float)
-                ),
-                "generation_noncanonical_collapse_corr": token_correlation,
-            }
+    model_summary = (
+        details.groupby("model")
+        .agg(
+            generations=("run_id", "size"),
+            free_choice_steps=("free_choice_steps", "sum"),
+            collapsed_steps=("collapsed_steps", "sum"),
+            mean_generation_collapse_rate=("collapse_rate", "mean"),
+            sd_generation_collapse_rate=("collapse_rate", "std"),
+            min_generation_collapse_rate=("collapse_rate", "min"),
+            max_generation_collapse_rate=("collapse_rate", "max"),
         )
+        .reset_index()
+    )
+    model_summary["pooled_collapse_rate"] = (
+        model_summary["collapsed_steps"] / model_summary["free_choice_steps"]
+    )
+
+    correlations = [
+        {
+            "model": model,
+            "step_Z_collapse_corr": part["Z_t"].corr(
+                part["collapse"].astype(float)
+            ),
+        }
+        for model, part in steps.groupby("model")
+    ]
 
     AGGREGATES.mkdir(parents=True, exist_ok=True)
     details.to_csv(AGGREGATES / "e5_generation_details.csv", index=False)
     summary.to_csv(AGGREGATES / "e5_summary.csv", index=False)
+    model_summary.to_csv(AGGREGATES / "e5_model_summary.csv", index=False)
     pd.DataFrame(correlations).to_csv(
         AGGREGATES / "e5_correlations.csv",
         index=False,

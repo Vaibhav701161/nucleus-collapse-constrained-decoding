@@ -1,0 +1,3 @@
+model,generations,free_choice_steps,collapsed_steps,mean_generation_collapse_rate,sd_generation_collapse_rate,min_generation_collapse_rate,max_generation_collapse_rate,pooled_collapse_rate
+Qwen/Qwen2.5-1.5B-Instruct,12,427,336,0.8252212040911732,0.10048872210579941,0.7,1.0,0.7868852459016393
+TinyLlama/TinyLlama-1.1B-Chat-v1.0,12,504,384,0.7667759734028202,0.11558616414058204,0.5454545454545454,0.9090909090909091,0.7619047619047619
