@@ -17,7 +17,22 @@ mind.
 
 That negative result became the useful part of the project.
 
-## What I mean by collapse
+> **The short version:** Qwen's grammar mask changed the nucleus size on 0 of
+> 427 measured free-choice steps. TinyLlama's mask changed it on 38 of 504.
+> The high collapse rate was mostly already present in the models.
+
+## In this article
+
+- [Measuring collapse](#measuring-collapse)
+- [Results](#results)
+- [Whole-output diversity](#whole-output-diversity)
+- [Order of operations](#order-of-operations-can-fail-completely)
+- [Implementation notes](#implementation-notes)
+- [What I would claim now](#what-i-would-claim-now)
+
+## Measuring collapse
+
+### What I counted
 
 Top-p sampling sorts tokens by probability and keeps the smallest prefix whose
 total probability reaches `p`. Sampling then happens inside that prefix.
@@ -55,7 +70,7 @@ all free-choice steps
 
 A free-choice step has at least two legal tokens before top-p is applied.
 
-## The measurement I wanted
+### The same-logit comparison
 
 The normal generation path is not enough for this question. A constrained
 generation and a free generation can choose different tokens early, so their
@@ -93,7 +108,7 @@ The main run used:
 The schemas covered a tight enum, an integer, a free string, a patterned
 string, a mixed object, and a mixed object with a reasoning string first.
 
-## I did not trust the mask immediately
+### Checking the mask
 
 Every result depends on the legal-token mask being right, so I started with a
 schema small enough to check by hand:
@@ -131,7 +146,11 @@ re-encoded token IDs. All twelve TinyLlama sequences changed their first token
 ID on the round trip, but the decoded bytes did not change at all. I now treat
 the ID change as a tokenizer diagnostic, not as a changed output.
 
-## The Qwen result: the two histograms are the same
+---
+
+## Results
+
+### Qwen: the two histograms are the same
 
 At `T=0.7` and `top_p=0.9`, Qwen had 427 free-choice steps across 12
 constrained generations. The nucleus contained one token on 336 of those
@@ -144,15 +163,19 @@ standard deviation and a range from 70.0% to 100%.
 
 The surprising part was the counterfactual:
 
-```text
-steps where the mask changed nucleus size: 0 / 427
-mean legal probability mass:              0.9984
-steps where the mask changed the top token: 0 / 427
-```
+| Qwen measurement | result |
+| --- | ---: |
+| pooled collapse rate | 78.7% |
+| mean legal probability mass | 0.9984 |
+| mask changed nucleus size | 0 of 427 steps |
+| mask changed top token | 0 of 427 steps |
 
 The free and constrained histograms sit directly on top of each other.
 
 ![Overlapping free and constrained nucleus-size histograms for Qwen](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/02-nucleus-histogram.png)
+
+*Figure 1. Free and constrained nucleus sizes at `T=0.7` and `top_p=0.9`.
+The two distributions overlap.*
 
 Qwen was prompted to return JSON and was already assigning almost all of its
 probability to legal continuations. The mask removed vocabulary entries, but
@@ -168,7 +191,10 @@ so a free-choice step cannot count as collapsed under this definition.
 
 ![Qwen collapse rate across temperature and top-p](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/01-collapse-rate.png)
 
-## TinyLlama moved, but not by much
+*Figure 2. Qwen collapse rate over the complete temperature and top-p grid.
+At `top_p=1.0`, there is no nucleus truncation.*
+
+### TinyLlama moved, but not by much
 
 TinyLlama had 504 free-choice steps across 12 constrained generations. Its
 pooled collapse rate was 76.2%. The generation-level mean was 76.7%, with an
@@ -176,12 +202,13 @@ pooled collapse rate was 76.2%. The generation-level mean was 76.7%, with an
 
 This time the mask had a measurable effect:
 
-| measurement | free counterfactual | constrained |
-| --- | ---: | ---: |
-| collapse rate | 71.2% | 76.2% |
-| mean legal probability mass |  | 0.9239 |
-| steps with changed nucleus size |  | 38 of 504 |
-| steps with changed top token |  | 36 of 504 |
+| TinyLlama measurement | result |
+| --- | ---: |
+| free counterfactual collapse rate | 71.2% |
+| constrained collapse rate | 76.2% |
+| mean legal probability mass | 0.9239 |
+| mask changed nucleus size | 38 of 504 steps |
+| mask changed top token | 36 of 504 steps |
 
 So the grammar added about five percentage points of collapse for TinyLlama.
 That is real in this sample, but it is a much narrower result than saying
@@ -192,23 +219,25 @@ larger claim. None of its 12 free generations parsed as JSON, and both prompts
 hit the 128-token cap in four of the six schemas. The same-logit comparison is
 the useful one here.
 
-## Schema shape still mattered
+### Schema shape still mattered
 
 My original ordering prediction mostly survived. Tight enums and patterned
 strings collapsed more often than ordinary string values. The gap was smaller
 than I expected, and even free strings often had a one-token nucleus.
 
-![Collapse rate by schema and grammar position](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/03-collapse-by-position.png)
-
 For Qwen at the reference setting, the schema-pooled rates ranged from 73.5%
 for the free-string schema to 94.4% for the tight enum. TinyLlama ranged from
 56.9% to 90.9% on those two schemas.
+
+![Collapse rate by schema and grammar position](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/03-collapse-by-position.png)
+
+*Figure 3. Qwen collapse rates by schema and approximate grammar position.*
 
 The position labels in this figure come from the decoded prefix. They are
 useful for a rough breakdown, but a token that crosses two grammar positions
 or an escaped string can fool the tagger.
 
-## Constraint pressure did not predict collapse
+### Constraint pressure did not predict collapse
 
 I expected low legal probability mass to line up with one-token nuclei. It
 did not.
@@ -224,11 +253,16 @@ Both are effectively zero in this sample.
 
 ![Constraint pressure against the collapse flag for Qwen](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/05-pressure-vs-collapse.png)
 
+*Figure 4. Constraint pressure against the collapse flag for Qwen. The
+correlation is -0.020.*
+
 The Qwen plot is mostly a pile of points near zero pressure because `Z_t` is
 usually close to one. A few unusual steps do not explain the overall collapse
 rate.
 
-## Temperature still changed output diversity
+---
+
+## Whole-output diversity
 
 The per-step measurement told me that the nucleus was often one token at
 `T=0.7`, but it did not tell me whether sampler settings still changed whole
@@ -258,6 +292,9 @@ temperature:
 
 ![Distinct output rate across temperature and top-p settings](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/04-output-diversity.png)
 
+*Figure 5. Mean distinct-output rate across three schemas and two prompts,
+with 64 seeds in each cell.*
+
 The constrained curve is not flat. Temperature plainly still did something.
 For the free-string and mixed-object schemas, constrained and free distinct
 counts matched in every `top_p=0.9` cell on both prompts. The visible gap at
@@ -275,6 +312,11 @@ sensitive. Once again, Qwen's free and constrained distributions looked
 nearly the same.
 
 ![Per-step sensitivity to a temperature change](https://raw.githubusercontent.com/Vaibhav701161/nucleus-collapse-constrained-decoding/main/figures/06-sampler-sensitivity.png)
+
+*Figure 6. Total variation distance between each Qwen step's distribution at
+`T=0.7` and `T=1.3`.*
+
+---
 
 ## Order of operations can fail completely
 
@@ -303,7 +345,7 @@ This was not a quality comparison. The reversed path simply failed. It also
 confirmed that sampler order is part of the behavior, not an implementation
 detail to ignore.
 
-## A few implementation choices that mattered
+## Implementation notes
 
 I computed the metric grid while the full logit vector was still in memory.
 My first storage plan saved only the top 4,096 logits and tried to reconstruct
@@ -319,6 +361,8 @@ I kept raw JSONL runs out of Git and committed the smaller aggregate CSVs,
 figures, configs, source, and notes. The full repository is available here:
 
 [nucleus-collapse-constrained-decoding on GitHub](https://github.com/Vaibhav701161/nucleus-collapse-constrained-decoding)
+
+---
 
 ## What I would claim now
 
